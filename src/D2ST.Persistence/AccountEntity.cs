@@ -15,5 +15,15 @@ public sealed class AccountEntity
 
     public required byte[] PasswordSalt { get; set; }
 
+    /// <summary>
+    /// Display name the client advertises. It is separate from
+    /// <see cref="Username"/>, which is the unique login handle.
+    /// </summary>
+    [MaxLength(128)]
+    public string? PersonaName { get; set; }
+
+    /// <summary>Avatar bytes as uploaded by the client (PNG).</summary>
+    public byte[]? Avatar { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
