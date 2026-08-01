@@ -15,10 +15,5 @@ public interface ISteamAuthService
     /// itself with the Steam id / persona name configured on the game machine.
     /// The account is created on first contact.
     /// </summary>
-    Task<SteamSession> CreateShimSessionAsync(
-        ulong steamId,
-        uint accountId,
-        string? personaName,
-        uint appId,
-        CancellationToken cancellationToken = default);
+    Task<SteamSession> CreateShimSessionAsync(ShimLogon logon, CancellationToken cancellationToken = default);
 }

@@ -43,20 +43,17 @@ public sealed class SteamAuthService : ISteamAuthService
             return null;
         }
 
-        return IssueSession(account, appId: 0, personaName: account.Username);
+        return IssueSession(account, new ShimLogon(0, account.AccountId, account.PersonaName ?? account.Username, 0, null, null));
     }
 
     public async Task<SteamSession> CreateShimSessionAsync(
-        ulong steamId,
-        uint accountId,
-        string? personaName,
-        uint appId,
+        ShimLogon logon,
         CancellationToken cancellationToken = default)
     {
-        var resolvedAccountId = accountId != 0
-            ? accountId
-            : steamId != 0
-                ? SteamAccount.AccountIdFromSteamId(steamId)
+        var resolvedAccountId = logon.AccountId != 0
+            ? logon.AccountId
+            : logon.SteamId != 0
+                ? SteamAccount.AccountIdFromSteamId(logon.SteamId)
                 : 0;
 
         var account = resolvedAccountId != 0
@@ -64,24 +61,38 @@ public sealed class SteamAuthService : ISteamAuthService
             : null;
 
         account ??= await RegisterAsync(
-            await AvailableUsernameAsync(resolvedAccountId, personaName, cancellationToken),
+            await AvailableUsernameAsync(resolvedAccountId, logon.PersonaName, cancellationToken),
             RandomPassword(),
             cancellationToken,
             resolvedAccountId);
 
-        return IssueSession(account, appId, personaName);
+        // The persona is chosen on the game machine, so logon is the moment the
+        // server learns the name other players will see.
+        if (!string.IsNullOrWhiteSpace(logon.PersonaName) && account.PersonaName != logon.PersonaName)
+        {
+            account.PersonaName = logon.PersonaName;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        return IssueSession(account, logon);
     }
 
-    private SteamSession IssueSession(AccountEntity account, uint appId, string? personaName)
+    private SteamSession IssueSession(AccountEntity account, ShimLogon logon)
     {
+        var personaName = string.IsNullOrWhiteSpace(logon.PersonaName)
+            ? account.PersonaName ?? account.Username
+            : logon.PersonaName;
+
         var session = new SteamSession
         {
             Account = new SteamAccount(SteamAccount.SteamIdFromAccountId(account.AccountId), account.Username),
             Token = GenerateToken(),
             RefreshToken = GenerateToken(),
             IssuedAt = DateTimeOffset.UtcNow,
-            AppId = appId,
-            PersonaName = string.IsNullOrWhiteSpace(personaName) ? account.Username : personaName
+            AppId = logon.AppId,
+            PersonaName = personaName,
+            ClientInstanceId = logon.ClientInstanceId ?? string.Empty,
+            ProcessRole = ProcessRoles.Normalize(logon.ProcessRole)
         };
 
         _sessions.Add(session);

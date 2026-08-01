@@ -1,13 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using D2ST.Protocol;
 using D2ST.Protocol.Dota;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
 using Xunit;
 
 namespace D2ST.Tests;
@@ -16,11 +12,11 @@ namespace D2ST.Tests;
 /// Pins the HTTP surface the injected Steamworks shim talks to: PascalCase
 /// member names, bearer-token auth, and the exchange/poll message envelope.
 /// </summary>
-public sealed class ShimContractTests : IClassFixture<ShimContractTests.Server>
+public sealed class ShimContractTests : IClassFixture<D2stTestServer>
 {
-    private readonly Server _server;
+    private readonly D2stTestServer _server;
 
-    public ShimContractTests(Server server)
+    public ShimContractTests(D2stTestServer server)
     {
         _server = server;
     }
@@ -72,7 +68,7 @@ public sealed class ShimContractTests : IClassFixture<ShimContractTests.Server>
     public async Task ClientHelloExchangeReturnsWelcomeSequence()
     {
         using var client = _server.CreateClient();
-        var token = await Logon(client, 76561197960265732UL, "trinity");
+        var token = await D2stTestServer.LogonAsync(client, 76561197960265732UL, "trinity");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var codec = new GcProtoCodec();
@@ -107,7 +103,7 @@ public sealed class ShimContractTests : IClassFixture<ShimContractTests.Server>
     public async Task ForeignAppIdIsNotHandled()
     {
         using var client = _server.CreateClient();
-        var token = await Logon(client, 76561197960265733UL, "morpheus");
+        var token = await D2stTestServer.LogonAsync(client, 76561197960265733UL, "morpheus");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var response = await client.PostAsJsonAsync("/api/gamecoordinator/exchange", new
@@ -126,48 +122,4 @@ public sealed class ShimContractTests : IClassFixture<ShimContractTests.Server>
         Assert.Empty(body["Messages"]!.AsArray());
     }
 
-    private static async Task<string> Logon(HttpClient client, ulong steamId, string personaName)
-    {
-        var response = await client.PostAsJsonAsync("/api/auth/steam/session", new
-        {
-            AccountId = 0,
-            SteamId = steamId,
-            AppId = DotaApp.AppId,
-            PersonaName = personaName,
-            ClientInstanceId = "instance",
-            ProcessRole = "client",
-            UseActiveWebUser = false
-        });
-
-        response.EnsureSuccessStatusCode();
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.GetProperty("AccessToken").GetString()!;
-    }
-
-    public sealed class Server : WebApplicationFactory<Program>, IDisposable
-    {
-        private readonly string _databasePath = Path.Combine(
-            Path.GetTempPath(),
-            $"d2st-tests-{Guid.NewGuid():N}.db");
-
-        protected override IHost CreateHost(IHostBuilder builder)
-        {
-            builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["ConnectionStrings:D2st"] = $"Data Source={_databasePath}"
-                }));
-
-            return base.CreateHost(builder);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            base.Dispose(disposing);
-            if (disposing && File.Exists(_databasePath))
-            {
-                File.Delete(_databasePath);
-            }
-        }
-    }
 }

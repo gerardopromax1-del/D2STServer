@@ -22,7 +22,59 @@ public sealed record SteamSessionRequest(
 
 public sealed record SteamSessionResponse(string AccessToken, string RefreshToken, ApiUser User);
 
-public sealed record ApiUser(uint AccountId, ulong SteamId, string PersonaName, uint AppId);
+/// <summary>
+/// A player as the client renders it. Presence members are zeroed for offline
+/// players: the client treats a non-zero AppId as "currently playing".
+/// </summary>
+public sealed record ApiUser(
+    uint AccountId,
+    ulong SteamId,
+    string PersonaName,
+    uint AppId,
+    ulong LobbyId,
+    ulong GameServerSteamId,
+    uint GameServerIp,
+    ushort GameServerPort,
+    bool HasFriend,
+    int FriendRelationship,
+    int PersonaState,
+    int PlayerLevel,
+    IReadOnlyDictionary<string, string> RichPresence);
+
+public sealed record PersonaUpdateRequest(string PersonaName);
+
+public sealed record PresenceUpdateRequest(string Key, string? Value);
+
+public sealed record GameServerPresenceUpdateRequest(ulong SteamId, uint Ip, ushort Port);
+
+public sealed record AvatarUpdateRequest(string ContentBase64);
+
+/// <summary>Target of a friend action, by Steam id or by persona/username.</summary>
+public sealed record FriendActionRequest(ulong SteamId, string? Identifier);
+
+/// <summary>
+/// One pushed event. Members outside the event's own type stay at their
+/// defaults; the client only reads the ones its handler for
+/// <paramref name="Type"/> cares about.
+/// </summary>
+public sealed record ApiEvent(
+    string Type,
+    ulong SteamId,
+    uint AccountId,
+    string PersonaName,
+    uint AppId,
+    ulong LobbyId,
+    ulong GameServerSteamId,
+    uint GameServerIp,
+    ushort GameServerPort,
+    int PersonaState,
+    int ChangeFlags,
+    int FriendRelationship,
+    string RequestId,
+    IReadOnlyDictionary<string, string> RichPresence);
+
+/// <param name="Cursor">Echoed back on the next poll to resume where this batch ended.</param>
+public sealed record ApiEventEnvelope(string Cursor, IReadOnlyList<ApiEvent> Events);
 
 /// <summary>
 /// One GC message in either direction. The body is the protobuf payload only:

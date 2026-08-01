@@ -23,4 +23,20 @@ public sealed class SteamSession
     public string? PersonaName { get; set; }
 
     public int ClientVersion { get; set; }
+
+    /// <summary>
+    /// Identifies the machine/process behind the session. Two clients on the
+    /// same account (e.g. a second PC) must not be treated as one presence, and
+    /// events can be addressed to a single instance.
+    /// </summary>
+    public string ClientInstanceId { get; init; } = string.Empty;
+
+    /// <summary>"client" or "dedicated": a dedicated server is not a player.</summary>
+    public string ProcessRole { get; init; } = ProcessRoles.Client;
+
+    /// <summary>
+    /// Last time the session was used. Presence is derived from it, so every
+    /// authenticated request refreshes it.
+    /// </summary>
+    public DateTimeOffset LastSeenAt { get; set; }
 }
